@@ -3,6 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#ffc2dc"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
 <title>Cloudsnap Photobooth</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Caveat:wght@600&family=Fredoka:wght@500;700&family=Quicksand:wght@500;700&family=Shrikhand&family=Bungee&family=Press+Start+2P&family=Playfair+Display:ital,wght@1,700&family=Great+Vibes&family=Permanent+Marker&family=Lobster&family=Dancing+Script:wght@700&family=Bangers&family=Cinzel:wght@700&family=Special+Elite&family=Gaegu:wght@700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
 <style>
@@ -158,8 +159,21 @@ h1,h2,h3{font-family:'Fredoka',sans-serif;margin:0}
       <div class="pane" id="pFx"><span class="lbl">Photo filter</span><div class="chips" id="fxChips"></div>
         <span class="lbl">Overlay</span><div class="chips" id="ovChips"></div></div>
       <div class="pane" id="pOut"><span class="lbl">Download as</span>
-        <div class="row"><button class="btn blue sm" id="dl2">⬇ PNG (single frame)</button><button class="btn sm" id="dlTwin">⬇ 2 strips on 4×6 sheet</button><button class="btn sm ghost" id="dlPrint">🖨️ Print</button></div>
+        <div class="row"><button class="btn blue sm" id="dl2">⬇ PNG (single frame)</button><button class="btn sm" id="dlTwin">⬇ 2 strips on 4×6 sheet</button><button class="btn sm ghost" id="dlPrint">🖨️ Print / choose printer</button></div>
         <p class="hint">The 4×6 sheet duplicates a 2×6 strip twice — just like real photobooth prints, ready to cut in half.</p>
+        <hr style="border:0;border-top:2px dashed var(--blue);margin:14px 0">
+        <span class="lbl">🔗 QR sharing</span>
+        <p class="hint">Guests scan this code to open your published Cloudsnap website. Share the finished PNG separately using the Share Photo button.</p>
+        <div class="row"><button class="btn sm" id="makeQR">Generate website QR</button><button class="btn sm ghost" id="sharePhoto">Share finished photo</button></div>
+        <div id="qrWrap" style="display:none;text-align:center;background:#fff;border:2px solid var(--ink);border-radius:14px;padding:12px;margin-top:10px"><div id="qrCode" style="display:flex;justify-content:center"></div><div class="hint" id="qrUrl" style="overflow-wrap:anywhere;margin-top:8px"></div><button class="btn sm ghost" id="saveQR" style="margin-top:8px">⬇ Save QR image</button></div>
+        <hr style="border:0;border-top:2px dashed var(--blue);margin:14px 0">
+        <span class="lbl">🎞️ Slideshow video</span>
+        <p class="hint">Create a short video from your selected photos. Supported browsers save WebM video; some phones may need a video converter to make MP4.</p>
+        <div class="row"><button class="btn sm" id="makeVideo">Create slideshow video</button><span class="hint" id="videoStatus" aria-live="polite"></span></div>
+        <hr style="border:0;border-top:2px dashed var(--blue);margin:14px 0">
+        <span class="lbl">🖨️ Printer setup</span>
+        <p class="hint">Tap Print / choose printer, then select a printer available through your phone's Android printing service. Direct auto-connection varies by printer and cannot be guaranteed by a website.</p>
+        <button class="btn sm ghost" id="printerHelp">Printer connection help</button>
         <span class="lbl">Final retake</span><button class="btn sm ghost" data-go="cam">Shoot again</button></div>
     </div>
   </div>
@@ -466,7 +480,7 @@ function buildEditorUI(){
  $('#sSize').oninput=e=>{const s=S.stickers[S.sel];if(s){s.s=+e.target.value;redraw()}};$('#sRot').oninput=e=>{const s=S.stickers[S.sel];if(s){s.r=+e.target.value;redraw()}};
  $('#sDel').onclick=delSel;$('#sDup').onclick=()=>{const s=S.stickers[S.sel];if(s){S.stickers.push({...s,x:s.x+40,y:s.y+40});S.sel=S.stickers.length-1;selUI();redraw()}};
  $$('#tabs .tab').forEach(t=>t.onclick=()=>{$$('#tabs .tab').forEach(x=>x.classList.toggle('on',x===t));$$('.pane').forEach(p=>p.classList.toggle('on',p.id===t.dataset.p))});
- $('#dl').onclick=$('#dl2').onclick=()=>save(false);$('#dlTwin').onclick=()=>save(true);$('#dlPrint').onclick=printIt}
+ $('#dl').onclick=$('#dl2').onclick=()=>save(false);$('#dlTwin').onclick=()=>save(true);$('#dlPrint').onclick=printIt;$('#makeQR').onclick=makeQR;$('#saveQR').onclick=saveQR;$('#sharePhoto').onclick=sharePhoto;$('#makeVideo').onclick=makeVideo;$('#printerHelp').onclick=()=>toast('Android: enable Default Print Service in Settings, then choose your Wi-Fi printer in the print screen.')}
 function addSticker(o){const L=S.layout,k=scaleK();S.stickers.push({s:(o.k==='t'?260:150)*k,x:L.W/2+(Math.random()-.5)*L.W*.3,y:L.H/2+(Math.random()-.5)*L.H*.3,r:(Math.random()-.5)*20,...o});S.sel=S.stickers.length-1;selUI();redraw()}
 function delSel(){if(S.sel>=0){S.stickers.splice(S.sel,1);S.sel=-1;selUI();redraw()}}
 document.addEventListener('keydown',e=>{if($('#ed').classList.contains('on')&&(e.key==='Delete'||e.key==='Backspace')&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))delSel()});
@@ -482,5 +496,38 @@ pv.addEventListener('wheel',e=>{const s=S.stickers[S.sel];if(s){e.preventDefault
 function finalCanvas(twin){const L=S.layout,c=mk(L.W,L.H),x=c.getContext('2d');render(x,L,false);if(!twin)return c;const t=mk(L.W*2,L.H),tx=t.getContext('2d');tx.fillStyle='#fff';tx.fillRect(0,0,t.width,t.height);tx.drawImage(c,0,0);tx.drawImage(c,L.W,0);return t}
 function save(twin){if(twin&&S.layout.W!==600){toast('2-strip sheet is for 2×6 strip layouts');return}const c=finalCanvas(twin);c.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`${boothName.replace(/\W+/g,'-')}-${Date.now()}.png`;a.click();toast('Saved! 💖')},'image/png')}
 function printIt(){const twin=S.layout.W===600,c=finalCanvas(twin),w=window.open('');if(!w){toast('Allow pop-ups to print');return}w.document.write(`<title>${boothName}</title><style>@page{margin:0}body{margin:0;display:flex;justify-content:center}img{max-width:100%;max-height:100vh}</style><img src="${c.toDataURL()}" onload="print()">`)}
+
+/* ---------- QR SHARING / SLIDESHOW / PRINT SUPPORT ---------- */
+function makeQR(){
+ const wrap=$('#qrWrap'),host=location.href.split('#')[0];
+ if(!/^https?:/.test(location.protocol)){toast('Publish Cloudsnap online first to create a website QR');return}
+ if(typeof QRCode==='undefined'){toast('QR library needs internet. Reload while online and try again.');return}
+ $('#qrCode').innerHTML='';new QRCode($('#qrCode'),{text:host,width:220,height:220,colorDark:'#4a4a6a',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.H});
+ $('#qrUrl').textContent=host;wrap.style.display='block';toast('Website QR code ready! 💗');
+}
+function saveQR(){const img=$('#qrCode img'),canvas=$('#qrCode canvas');let url=img?.src||canvas?.toDataURL('image/png');if(!url){toast('Generate the QR code first');return}const a=document.createElement('a');a.href=url;a.download='Cloudsnap-Website-QR.png';a.click()}
+async function sharePhoto(){
+ try{const c=finalCanvas(false),blob=await new Promise(r=>c.toBlob(r,'image/png'));if(!blob)throw Error('Could not export image');const file=new File([blob],`${boothName}-photostrip.png`,{type:'image/png'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:boothName+' photostrip',text:'Our Cloudsnap photobooth memories 💗'});}
+  else{save(false);toast('Photo downloaded. Attach it in your messaging app to share.');}
+ }catch(e){if(e.name!=='AbortError')toast('Sharing is unavailable here. Download the PNG instead.')}
+}
+async function makeVideo(){
+ const status=$('#videoStatus');
+ if(!S.picked.length){toast('Take or upload photos first');return}
+ if(!HTMLCanvasElement.prototype.captureStream||!window.MediaRecorder){toast('Video export is not supported by this browser. Try updated Chrome.');return}
+ const types=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];const mime=types.find(t=>MediaRecorder.isTypeSupported(t));if(!mime){toast('This browser cannot export WebM video');return}
+ const c=mk(720,960),x=c.getContext('2d'),stream=c.captureStream(24),chunks=[];let recorder;
+ try{recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:2500000})}catch(e){toast('Could not start video recording');return}
+ recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+ const finished=new Promise(resolve=>recorder.onstop=resolve);recorder.start();status.textContent='Creating…';$('#makeVideo').disabled=true;
+ const photos=S.picked.slice();
+ const draw=(photo,index,alpha=1)=>{x.fillStyle='#fff7fb';x.fillRect(0,0,c.width,c.height);const pad=34;x.save();x.globalAlpha=alpha;const ratio=Math.min((c.width-pad*2)/photo.width,(c.height-210)/photo.height),w=photo.width*ratio,h=photo.height*ratio;x.shadowColor='rgba(74,74,106,.25)';x.shadowBlur=18;x.fillStyle='#fff';x.fillRect((c.width-w)/2-8,35,w+16,h+16);x.drawImage(photo,(c.width-w)/2,43,w,h);x.restore();x.fillStyle='#4a4a6a';x.textAlign='center';x.font='bold 38px Quicksand, sans-serif';x.fillText(boothName,c.width/2,c.height-95);x.font='26px Quicksand, sans-serif';x.fillText(`Memory ${index+1} of ${photos.length}  ✨`,c.width/2,c.height-48)};
+ const frame=()=>new Promise(r=>{let n=0;const tick=()=>{if(n++<48)requestAnimationFrame(tick);else r()};requestAnimationFrame(tick)});
+ try{for(let i=0;i<photos.length;i++){draw(photos[i],i);await frame()}await new Promise(r=>setTimeout(r,350));recorder.stop();await finished;stream.getTracks().forEach(t=>t.stop());const blob=new Blob(chunks,{type:mime}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`${boothName.replace(/\W+/g,'-')}-slideshow.webm`;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);status.textContent='Video saved!';toast('Slideshow video saved 🎞️')}
+ catch(e){try{recorder.stop()}catch(_){}stream.getTracks().forEach(t=>t.stop());status.textContent='';toast('Video export failed. Try fewer photos or another browser.')}
+ finally{$('#makeVideo').disabled=false}
+}
+
 if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
